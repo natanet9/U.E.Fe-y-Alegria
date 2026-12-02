@@ -1,9 +1,9 @@
 # Asistente empresarial de U.E. Fe y Alegría
 
-Este módulo contiene la API FastAPI del asistente. La burbuja React está integrada en el
-panel académico del proyecto principal y aparece para director, secretaría, regencia,
-docentes y estudiantes autenticados. El portal de tutores conserva su asistente pedagógico
-independiente.
+Este módulo contiene la interfaz React y la API FastAPI del asistente. FastAPI valida las
+credenciales mediante la API de autenticación del portal y consulta PostgreSQL directamente
+con permisos de solo lectura. El asistente está disponible para director, secretaría,
+regencia, docentes y estudiantes; el acceso a estudiantes se restringe según el rol.
 
 ## Funcionalidades
 
@@ -11,12 +11,14 @@ independiente.
 - Conversación con mensajes de usuario y asistente.
 - Respuestas mediante Groq (`openai/gpt-oss-20b`).
 - Respuesta local de respaldo si no existe clave o Groq no está disponible.
-- Contexto autorizado según el rol autenticado.
+- Datos académicos consultados desde PostgreSQL.
+- Restricción de estudiantes por rol: personal autorizado, cursos asignados o el propio estudiante.
+- Inicio de sesión y verificación 2FA a través del servicio de autenticación existente.
+- Consultas de notas, asistencia y observaciones respondidas localmente; no se envían los
+  registros de la base de datos a Groq.
 - Diseño con los colores institucionales: rojo `#FF2C2C`, rojo oscuro `#D92323`, fondo `#F4F7F2` y tipografía Roboto.
 - Límites pedagógicos para rechazar consultas ajenas al rendimiento escolar.
 - Respuestas limitadas a información institucional antes de llamar a Groq.
-- Historial compatible con mensajes `assistant`, `bot` y `user`.
-- Contexto construido por Django y limitado por el rol autenticado.
 
 ## Ejecución rápida
 
@@ -29,7 +31,15 @@ py -m pip install -r requirements.txt
 py -m uvicorn app:app --reload --host 127.0.0.1 --port 8001
 ```
 
-Completa `GROQ_API_KEY` en `backend/.env`. Si se deja vacía, el servicio usa el motor local.
+Configura `PORTAL_API_URL` con la URL base de la API Django, incluyendo `/api`, y `DATABASE_URL`
+con la URL PostgreSQL de solo lectura. En Render, agrega ambas como variables secretas al
+servicio FastAPI; no las pongas en el frontend ni en archivos versionados. En Render deja
+`DATABASE_SSLMODE=require`. `GROQ_API_KEY` es opcional y solo se usa para consultas generales
+que no necesitan leer datos académicos.
+
+Usa un usuario PostgreSQL que solo tenga permisos `SELECT` sobre las tablas/vistas necesarias.
+No reutilices la URL con credenciales que se compartió en el chat: cámbiala y crea una credencial
+de solo lectura antes de configurar Render.
 
 ### 2. Ejecutar el portal integrado
 
@@ -38,21 +48,26 @@ npm run build
 npx serve@14 -s build -l 3000
 ```
 
-Inicia el frontend y el backend Django como indica el README principal. El frontend principal
-llama al endpoint autenticado de Django, que limita el contexto al rol y reenvía la consulta
-a esta API en `http://127.0.0.1:8001`. No es necesario abrir el frontend independiente de
-esta carpeta.
+Configura `VITE_ASSISTANT_API_URL` en el frontend para apuntar a la URL pública del servicio
+FastAPI. El usuario inicia sesión con su cuenta del portal; FastAPI valida esa sesión con Django
+y aplica el alcance por rol antes de consultar la base de datos.
 
-## Contexto académico
+## Variables de entorno
 
-El backend Django construye el contexto desde la sesión autenticada y no permite usar este
-endpoint a tutores. Sin `GROQ_API_KEY`, el asistente responde con el motor local.
+- Backend FastAPI: `DATABASE_URL`, `DATABASE_SSLMODE`, `PORTAL_API_URL`,
+  `ASSISTANT_ALLOWED_ORIGINS` y, opcionalmente, `GROQ_API_KEY`.
+- Frontend React: `VITE_ASSISTANT_API_URL`.
+
+La API no acepta datos de estudiantes ni permisos enviados por el navegador. Los identificadores
+se obtienen de la cuenta autenticada y cada consulta SQL usa filtros de rol. La URL de la base de
+datos nunca debe llevar el prefijo `VITE_`, porque las variables `VITE_*` se publican en el
+JavaScript del navegador.
 
 ## Comprobación
 
 ```powershell
 curl.exe http://127.0.0.1:8001/health
-curl.exe -X POST http://127.0.0.1:8001/api/chat -H "Content-Type: application/json" -d "{\"question\":\"¿Cómo puede mejorar su promedio?\",\"context\":{\"tutor\":{},\"estudiantes\":[],\"todosBoletines\":{}}}"
 ```
 
-No publiques `GROQ_API_KEY` en el frontend ni la incorpores al control de versiones.
+No publiques credenciales de PostgreSQL, `GROQ_API_KEY` ni tokens de sesión en el frontend ni
+los incorpores al control de versiones.
