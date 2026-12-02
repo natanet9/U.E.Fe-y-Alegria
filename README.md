@@ -75,8 +75,11 @@ Deja **Root Directory** vacío para que Render use la raíz del repositorio.
 pip install -r requirements.txt
 
 # Start Command
-cd backend && python manage.py migrate && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+cd backend && python manage.py migrate && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --timeout 90
 ```
+
+El timeout de Gunicorn debe ser mayor que los 75 segundos que Django permite
+para esperar al servicio del asistente; configura este mismo comando en Render.
 
 Configura en el entorno del servicio las credenciales de PostgreSQL (`DB_NAME`,
 `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`) y estas variables:

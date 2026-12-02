@@ -257,7 +257,7 @@ def assistant_chat_view(request):
         method="POST",
     )
     try:
-        with urlopen(request_obj, timeout=30) as response:
+        with urlopen(request_obj, timeout=75) as response:
             assistant_data = json.loads(response.read().decode("utf-8"))
     except HTTPError as error:
         try:
