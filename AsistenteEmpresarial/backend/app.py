@@ -1,6 +1,5 @@
 import logging
 import os
-import ssl
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 from urllib.parse import urlparse
@@ -28,14 +27,13 @@ async def lifespan(application: FastAPI):
     application.state.db_pool = None
     if database_url:
         sslmode = os.getenv("DATABASE_SSLMODE", "require").strip().lower()
-        if sslmode not in {"require", "disable"}:
-            raise RuntimeError("DATABASE_SSLMODE debe ser 'require' o 'disable'.")
-        ssl_context = ssl.create_default_context() if sslmode == "require" else None
+        if sslmode != "require":
+            raise RuntimeError("DATABASE_SSLMODE debe ser 'require' para Render PostgreSQL.")
         application.state.db_pool = await asyncpg.create_pool(
             dsn=database_url,
             min_size=1,
             max_size=5,
-            ssl=ssl_context,
+            ssl="require",
             command_timeout=15,
         )
     yield
@@ -67,7 +65,7 @@ app.add_middleware(
 
 
 class ChatRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
 
     question: str = Field(min_length=1, max_length=2000)
 
@@ -326,6 +324,11 @@ def health() -> dict[str, str]:
         "service": "Asistente Empresarial",
         "database": "connected" if getattr(app.state, "db_pool", None) else "not_configured",
     }
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return health()
 
 
 def _portal_api_url() -> str:

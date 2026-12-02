@@ -34,8 +34,12 @@ py -m uvicorn app:app --reload --host 127.0.0.1 --port 8001
 Configura `PORTAL_API_URL` con la URL base de la API Django, incluyendo `/api`, y `DATABASE_URL`
 con la URL PostgreSQL de solo lectura. En Render, agrega ambas como variables secretas al
 servicio FastAPI; no las pongas en el frontend ni en archivos versionados. En Render deja
-`DATABASE_SSLMODE=require`. `GROQ_API_KEY` es opcional y solo se usa para consultas generales
-que no necesitan leer datos académicos.
+`DATABASE_SSLMODE=require`: Render usa certificados PostgreSQL autofirmados, y este modo exige
+cifrado TLS sin intentar validarlos con una CA pública. `GROQ_API_KEY` es opcional y solo se usa
+para consultas generales que no necesitan leer datos académicos.
+
+Si FastAPI está alojado en la misma región de Render que PostgreSQL, prefiere la URL interna de
+la base de datos para evitar que el tráfico pase por Internet.
 
 Usa un usuario PostgreSQL que solo tenga permisos `SELECT` sobre las tablas/vistas necesarias.
 No reutilices la URL con credenciales que se compartió en el chat: cámbiala y crea una credencial
